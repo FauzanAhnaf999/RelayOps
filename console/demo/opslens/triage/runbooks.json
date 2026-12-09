@@ -1,0 +1,14 @@
+[
+  {
+    "sourceId": "RB-ACCOUNTING-429-v1",
+    "text": "Accounting adapter returned HTTP 429. Inspect Retry-After, attempt count, order status, and any invoice reference. Wait for the retry window. Confirm no invoice already exists; request an audited retry using the existing operation key. Escalate repeated failures or an unknown invoice outcome."
+  },
+  {
+    "sourceId": "RB-TAX-VALIDATION-v1",
+    "text": "For invalid tax data, compare the canonical tax fields with the source-system mapping. Ask an authorized Finance operator to correct data through the approved workflow. Preserve the original event and do not rewrite or replay a payload automatically."
+  },
+  {
+    "sourceId": "RB-ACCOUNTING-TIMEOUT-v1",
+    "text": "An accounting timeout has an ambiguous outcome. Query the provider by stable operation key and reconcile the invoice reference before retrying. Escalate if the outcome cannot be established."
+  }
+]

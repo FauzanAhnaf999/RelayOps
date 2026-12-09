@@ -1,0 +1,24 @@
+{
+  "name": "relayops-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:safety": "tsx --test server-safety.test.ts",
+    "test:persistence": "node scripts/test-persistence.mjs",
+    "test:e2e": "playwright test",
+    "test:postgres": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-postgres.ps1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

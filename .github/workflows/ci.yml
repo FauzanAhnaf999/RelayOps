@@ -1,0 +1,66 @@
+name: RelayOps CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relayops
+          POSTGRES_PASSWORD: relayops
+          POSTGRES_DB: relayops_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relayops -d relayops_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://relayops:relayops@localhost:5432/relayops_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - run: npm ci --prefix console
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
+      - name: Apply bundled demo schema and audit guards
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f console/demo/orderbridge/domain/migrations/001_orderbridge.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f console/demo/orderbridge/domain/migrations/002_relayops_reconciliation.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f console/demo/opslens/approval/migrations/001_retry_approvals.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f console/demo/opslens/approval/migrations/002_approval_invariants.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f console/demo/opslens/approval/tests/invariants.sql
+      - name: Create isolated browser database
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE relayops_e2e"
+          psql "postgres://relayops:relayops@localhost:5432/relayops_e2e" -v ON_ERROR_STOP=1 -f console/demo/orderbridge/domain/migrations/001_orderbridge.sql
+          psql "postgres://relayops:relayops@localhost:5432/relayops_e2e" -v ON_ERROR_STOP=1 -f console/demo/orderbridge/domain/migrations/002_relayops_reconciliation.sql
+          psql "postgres://relayops:relayops@localhost:5432/relayops_e2e" -v ON_ERROR_STOP=1 -f console/demo/opslens/approval/migrations/001_retry_approvals.sql
+          psql "postgres://relayops:relayops@localhost:5432/relayops_e2e" -v ON_ERROR_STOP=1 -f console/demo/opslens/approval/migrations/002_approval_invariants.sql
+      - run: npm run typecheck --prefix console
+      - run: npm run test:safety --prefix console
+      - run: node --check console/app.js
+      - run: npm run test:persistence --prefix console
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: console
+      - name: Exercise the operator journey
+        run: npm run test:e2e --prefix console
+        env:
+          DATABASE_URL: postgres://relayops:relayops@localhost:5432/relayops_e2e
